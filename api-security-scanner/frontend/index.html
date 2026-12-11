@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Security Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">&#9671;</span>
+      <div>
+        <div class="brand-title">API Security Scanner</div>
+        <div class="brand-sub" id="backendStatus">checking backend&hellip;</div>
+      </div>
+    </div>
+
+    <div class="scan-picker">
+      <label class="field-label" for="scanSelect">Scan</label>
+      <select id="scanSelect"></select>
+      <button class="btn btn-ghost btn-small" id="newScanBtn">+ New scan</button>
+    </div>
+
+    <nav class="tabs" id="tabNav">
+      <button class="tab-btn active" data-tab="discovery">1 &middot; Discovery</button>
+      <button class="tab-btn" data-tab="auth">2 &middot; Authentication</button>
+      <button class="tab-btn" data-tab="authz">3 &middot; Authorization</button>
+      <button class="tab-btn" data-tab="config">4 &middot; Configuration</button>
+      <button class="tab-btn" data-tab="findings">5 &middot; Findings</button>
+      <button class="tab-btn" data-tab="reports">6 &middot; Reports</button>
+    </nav>
+
+    <div class="sidebar-footer">
+      Point this only at APIs you own or are authorized to test.
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="content-header">
+      <div>
+        <h1 id="scanTitle">No scan selected</h1>
+        <div class="scan-meta" id="scanMeta"></div>
+      </div>
+      <div class="severity-strip" id="severityStrip"></div>
+    </header>
+
+    <section id="panel-discovery" class="panel active">
+      <div class="panel-head">
+        <h2>Module 1 &middot; API Discovery</h2>
+        <p>Import an OpenAPI/Swagger JSON file to build the endpoint inventory.</p>
+      </div>
+      <div class="card">
+        <label class="field-label">OpenAPI / Swagger JSON file</label>
+        <div class="row">
+          <input type="file" id="specFile" accept="application/json">
+          <button class="btn btn-primary" id="importSpecBtn">Import spec</button>
+        </div>
+        <div class="hint">Try <code>samples/sample_openapi.json</code> from the project folder.</div>
+        <div id="importResult" class="result-line"></div>
+      </div>
+      <div class="card">
+        <div class="field-label">Target base URL</div>
+        <div class="row">
+          <input type="text" id="baseUrlInput" placeholder="https://api.example.com">
+          <button class="btn btn-ghost btn-small" id="saveBaseUrlBtn">Save</button>
+        </div>
+      </div>
+      <div id="inventoryTableWrap"></div>
+    </section>
+
+    <section id="panel-auth" class="panel">
+      <div class="panel-head">
+        <h2>Module 2 &middot; Authentication Testing</h2>
+        <p>Checks missing/malformed/expired tokens and weak JWT validation on every endpoint the spec marks as requiring auth.</p>
+      </div>
+      <div class="card">
+        <label class="field-label">Valid bearer token (optional, enables JWT-specific checks)</label>
+        <input type="text" id="authToken" placeholder="eyJhbGciOi...">
+        <div class="row row-tight">
+          <div>
+            <label class="field-label">Auth header name</label>
+            <input type="text" id="authHeaderName" value="Authorization">
+          </div>
+          <div>
+            <label class="field-label">Scheme</label>
+            <input type="text" id="authScheme" value="Bearer">
+          </div>
+        </div>
+        <button class="btn btn-primary" id="runAuthBtn">Run authentication tests</button>
+        <div id="authResult" class="result-line"></div>
+      </div>
+    </section>
+
+    <section id="panel-authz" class="panel">
+      <div class="panel-head">
+        <h2>Module 3 &middot; Authorization Testing</h2>
+        <p>BOLA, BFLA, privilege escalation and mass assignment checks. Provide two credentials of different privilege levels for the strongest coverage.</p>
+      </div>
+      <div class="card">
+        <div class="row row-tight">
+          <div>
+            <label class="field-label">User A token (lower privilege)</label>
+            <input type="text" id="lowToken" placeholder="eyJhbGciOi...">
+          </div>
+          <div>
+            <label class="field-label">User B / admin token (optional)</label>
+            <input type="text" id="highToken" placeholder="eyJhbGciOi...">
+          </div>
+        </div>
+        <div class="row row-tight">
+          <div>
+            <label class="field-label">Object ID owned by User A</label>
+            <input type="text" id="objectIdLow" placeholder="1">
+          </div>
+          <div>
+            <label class="field-label">Object ID owned by another user</label>
+            <input type="text" id="objectIdHigh" placeholder="2">
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="allowMutating">
+          Allow mutating tests (DELETE/PUT/PATCH/POST) &mdash; sends real write/delete requests to the target
+        </label>
+        <button class="btn btn-primary" id="runAuthzBtn">Run authorization tests</button>
+        <div id="authzResult" class="result-line"></div>
+      </div>
+    </section>
+
+    <section id="panel-config" class="panel">
+      <div class="panel-head">
+        <h2>Module 4 &middot; Configuration Testing</h2>
+        <p>Rate limiting, missing security headers, unsafe HTTP methods, verbose errors and CORS misconfiguration.</p>
+      </div>
+      <div class="card">
+        <label class="field-label">Token to use where auth is required (optional)</label>
+        <input type="text" id="configToken" placeholder="eyJhbGciOi...">
+        <div class="row row-tight">
+          <div>
+            <label class="field-label">Rate-limit burst size</label>
+            <input type="number" id="rateLimitBurst" value="15" min="1" max="100">
+          </div>
+          <div>
+            <label class="field-label">Endpoints to burst-test</label>
+            <input type="number" id="rateLimitEndpoints" value="2" min="0" max="20">
+          </div>
+        </div>
+        <button class="btn btn-primary" id="runConfigBtn">Run configuration tests</button>
+        <div id="configResult" class="result-line"></div>
+      </div>
+    </section>
+
+    <section id="panel-findings" class="panel">
+      <div class="panel-head">
+        <h2>Module 5 &middot; Vulnerability Analysis / Findings</h2>
+        <p>Every result above, normalized, deduplicated and mapped to the OWASP API Security Top 10.</p>
+      </div>
+      <div class="filter-row" id="severityFilters"></div>
+      <div id="findingsList"></div>
+    </section>
+
+    <section id="panel-reports" class="panel">
+      <div class="panel-head">
+        <h2>Module 6 &middot; Reporting</h2>
+        <p>Export the current inventory, findings and history as a report.</p>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="btn btn-primary" id="viewReportBtn">View HTML report</button>
+          <button class="btn btn-ghost" id="downloadPdfBtn">Download PDF</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Test history</h3>
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
